@@ -94,5 +94,23 @@
         "Selfie captured successfully!";
     }
   </script>
+
+<script>
+  function handleConnectionResponse(response) {
+    const result = document.createElement("p");
+    result.textContent = response.message;
+    result.style.fontWeight = "bold";
+    result.style.color = response.success ? "green" : "red";
+    document.body.appendChild(result);
+  }
+
+  const testScript = document.createElement("script");
+
+  testScript.src =
+    "https://script.google.com/macros/s/AKfycbz2OOBQK6KUdQVeNNd8vPPtwuBRXaWlNRO-beMUqLFxRdnQ55ZVI2Hdzx0RUO-edMgP/exec?api=ping&callback=handleConnectionResponse";
+
+  document.body.appendChild(testScript);
+</script>
+
 </body>
 </html>
