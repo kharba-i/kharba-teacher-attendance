@@ -1,0 +1,98 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KHARBA Camera Test</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      background: #f1f5f9;
+      padding: 20px;
+    }
+    .container {
+      max-width: 450px;
+      margin: auto;
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+    }
+    video, img {
+      width: 100%;
+      border-radius: 10px;
+      margin-top: 15px;
+    }
+    button {
+      width: 100%;
+      padding: 14px;
+      margin-top: 15px;
+      background: #1769aa;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>KHARBA Selfie Camera Test</h2>
+
+    <button onclick="startCamera()">Open Front Camera</button>
+
+    <video id="camera" autoplay playsinline></video>
+
+    <button onclick="captureSelfie()">Capture Selfie</button>
+
+    <canvas id="canvas" style="display:none"></canvas>
+
+    <img id="preview" style="display:none">
+
+    <p id="message">Camera test is ready.</p>
+  </div>
+
+  <script>
+    let stream = null;
+
+    async function startCamera() {
+      const message = document.getElementById("message");
+
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user" },
+          audio: false
+        });
+
+        document.getElementById("camera").srcObject = stream;
+        message.textContent = "Camera opened successfully!";
+      } catch (error) {
+        message.textContent =
+          "Camera error: " + error.name + " - " + error.message;
+      }
+    }
+
+    function captureSelfie() {
+      const video = document.getElementById("camera");
+      const canvas = document.getElementById("canvas");
+
+      if (!video.videoWidth) {
+        document.getElementById("message").textContent =
+          "Please open the camera first.";
+        return;
+      }
+
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext("2d").drawImage(video, 0, 0);
+
+      document.getElementById("preview").src =
+        canvas.toDataURL("image/jpeg", 0.85);
+
+      document.getElementById("preview").style.display = "block";
+      document.getElementById("message").textContent =
+        "Selfie captured successfully!";
+    }
+  </script>
+</body>
+</html>
