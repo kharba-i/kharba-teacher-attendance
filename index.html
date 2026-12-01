@@ -1,84 +1,179 @@
 
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>KHARBA Camera Test</title>
+  <title>KHARBA Teacher Attendance</title>
   <style>
     body {
       font-family: Arial, sans-serif;
-      text-align: center;
       background: #f1f5f9;
-      padding: 20px;
+      margin: 0;
+      padding: 18px;
     }
     .container {
-      max-width: 450px;
-      margin: auto;
+      max-width: 480px;
+      margin: 20px auto;
       background: white;
-      padding: 20px;
+      padding: 22px;
       border-radius: 12px;
+      box-shadow: 0 3px 12px #0002;
     }
-    video, img {
+    h2 { text-align: center; color: #164e63; }
+    label { display: block; margin-top: 16px; font-weight: bold; }
+    input, button {
+      box-sizing: border-box;
       width: 100%;
-      border-radius: 10px;
-      margin-top: 15px;
-    }
-    button {
-      width: 100%;
-      padding: 14px;
-      margin-top: 15px;
-      background: #1769aa;
-      color: white;
-      border: none;
-      border-radius: 6px;
+      padding: 13px;
+      margin-top: 8px;
       font-size: 16px;
+      border-radius: 7px;
     }
+    input { border: 1px solid #cbd5e1; }
+    button {
+      border: 0;
+      background: #0f766e;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:disabled { background: #94a3b8; }
+    video, canvas, img {
+      width: 100%;
+      margin-top: 12px;
+      border-radius: 8px;
+    }
+    #message {
+      margin-top: 18px;
+      padding: 12px;
+      border-radius: 7px;
+      text-align: center;
+      font-weight: bold;
+      overflow-wrap: anywhere;
+    }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
   <div class="container">
-    <h2>KHARBA Selfie Camera Test</h2>
+    <h2>KHARBA Teacher Attendance</h2>
+    <p style="text-align:center">42th Circle &amp; zonal sports by KHARBA -I Circle</p>
 
-    <button onclick="startCamera()">Open Front Camera</button>
+    <h3 id="dayTitle">Checking event QR...</h3>
 
-    <video id="camera" autoplay playsinline></video>
+    <label for="serialNo">Teacher Serial Number</label>
+    <input id="serialNo" type="text" inputmode="numeric"
+           placeholder="Enter your serial number">
 
-    <button onclick="captureSelfie()">Capture Selfie</button>
+    <button id="locationBtn" type="button" onclick="getLocation()">
+      Verify My Location
+    </button>
 
-    <canvas id="canvas" style="display:none"></canvas>
+    <p id="locationStatus">Location not checked.</p>
 
-    <img id="preview" style="display:none">
+    <label>Take Your Selfie</label>
+    <video id="video" autoplay playsinline></video>
+    <button id="cameraBtn" type="button" onclick="startCamera()">
+      Start Front Camera
+    </button>
+    <button id="captureBtn" type="button" onclick="captureSelfie()" disabled>
+      Capture Selfie
+    </button>
+    <canvas id="canvas" class="hidden"></canvas>
+    <img id="preview" class="hidden" alt="Selfie preview">
 
-    <p id="message">Camera test is ready.</p>
+    <button id="submitBtn" type="button" onclick="submitAttendance()">
+      Submit Attendance
+    </button>
+
+    <div id="message">Please scan your event day's QR code.</div>
   </div>
 
+  <iframe name="responseFrame" class="hidden"></iframe>
+  <form id="submitForm" method="POST"
+        target="responseFrame"
+        action="https://script.google.com/macros/s/AKfycbz2OOBQK6KUdQVeNNd8vPPtwuBRXaWlNRO-beMUqLFxRdnQ55ZVI2Hdzx0RUO-edMgP/exec">
+    <input type="hidden" name="payload" id="payload">
+  </form>
+
   <script>
-    let stream = null;
+    const SCRIPT_URL =
+      "https://script.google.com/macros/s/AKfycbz2OOBQK6KUdQVeNNd8vPPtwuBRXaWlNRO-beMUqLFxRdnQ55ZVI2Hdzx0RUO-edMgP/exec";
+
+    const params = new URLSearchParams(window.location.search);
+    const day = Number(params.get("day"));
+    const secret = params.get("secret") || "";
+
+    let latitude = null;
+    let longitude = null;
+    let accuracy = null;
+    let selfieData = null;
+    let cameraStream = null;
+    let submitting = false;
+
+    const message = document.getElementById("message");
+    const submitBtn = document.getElementById("submitBtn");
+
+    function showMessage(text, color) {
+      message.textContent = text;
+      message.style.background = color === "success" ? "#dcfce7" : "#fee2e2";
+      message.style.color = color === "success" ? "#166534" : "#991b1b";
+    }
+
+    if (![1, 2, 3].includes(day) || !secret) {
+      document.getElementById("dayTitle").textContent = "Invalid QR code";
+      submitBtn.disabled = true;
+      showMessage("Please scan a valid event-day QR code.", "error");
+    } else {
+      document.getElementById("dayTitle").textContent = "Event Day " + day;
+      showMessage("QR details received. Complete the steps below.", "success");
+    }
+
+    function getLocation() {
+      const status = document.getElementById("locationStatus");
+      status.textContent = "Checking your location...";
+
+      if (!navigator.geolocation) {
+        status.textContent = "Location is not supported by this browser.";
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        position => {
+          latitude = position.coords.latitude;
+          longitude = position.coords.longitude;
+          accuracy = position.coords.accuracy;
+          status.textContent =
+            "Location captured. Accuracy: " + Math.round(accuracy) + " metres.";
+        },
+        error => {
+          status.textContent = "Could not get location: " + error.message;
+        },
+        { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+      );
+    }
 
     async function startCamera() {
-      const message = document.getElementById("message");
-
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
+        cameraStream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: "user" },
           audio: false
         });
-
-        document.getElementById("camera").srcObject = stream;
-        message.textContent = "Camera opened successfully!";
+        document.getElementById("video").srcObject = cameraStream;
+        document.getElementById("captureBtn").disabled = false;
+        showMessage("Camera started. Capture your selfie.", "success");
       } catch (error) {
-        message.textContent =
-          "Camera error: " + error.name + " - " + error.message;
+        showMessage("Camera could not start: " + error.message, "error");
       }
     }
 
     function captureSelfie() {
-      const video = document.getElementById("camera");
+      const video = document.getElementById("video");
       const canvas = document.getElementById("canvas");
 
       if (!video.videoWidth) {
-        document.getElementById("message").textContent =
-          "Please open the camera first.";
+        showMessage("Please start the camera first.", "error");
         return;
       }
 
@@ -86,31 +181,79 @@
       canvas.height = video.videoHeight;
       canvas.getContext("2d").drawImage(video, 0, 0);
 
-      document.getElementById("preview").src =
-        canvas.toDataURL("image/jpeg", 0.85);
+      selfieData = canvas.toDataURL("image/jpeg", 0.80);
 
-      document.getElementById("preview").style.display = "block";
-      document.getElementById("message").textContent =
-        "Selfie captured successfully!";
+      const preview = document.getElementById("preview");
+      preview.src = selfieData;
+      preview.classList.remove("hidden");
+
+      showMessage("Selfie captured successfully.", "success");
     }
+
+    function submitAttendance() {
+      if (submitting) return;
+
+      const serialNo = document.getElementById("serialNo").value.trim();
+
+      if (![1, 2, 3].includes(day) || !secret) {
+        showMessage("Invalid QR code. Please scan again.", "error");
+        return;
+      }
+      if (!serialNo) {
+        showMessage("Please enter your teacher serial number.", "error");
+        return;
+      }
+      if (latitude === null || longitude === null || accuracy === null) {
+        showMessage("Please verify your location first.", "error");
+        return;
+      }
+      if (!selfieData) {
+        showMessage("Please capture your selfie first.", "error");
+        return;
+      }
+
+      const payload = {
+        day,
+        secret,
+        serialNo,
+        latitude,
+        longitude,
+        accuracy,
+        selfieData
+      };
+
+      document.getElementById("payload").value = JSON.stringify(payload);
+
+      submitting = true;
+      submitBtn.disabled = true;
+      showMessage("Submitting attendance. Please wait...", "success");
+
+      document.getElementById("submitForm").submit();
+    }
+
+    window.addEventListener("message", event => {
+      const data = event.data;
+
+      if (!data || data.type !== "KHARBA_ATTENDANCE_RESULT") return;
+
+      submitting = false;
+      submitBtn.disabled = false;
+
+      if (data.result && data.result.success) {
+        showMessage(
+          data.result.message + " Your token number is " + data.result.token + ".",
+          "success"
+        );
+        submitBtn.disabled = true;
+      } else {
+        showMessage(
+          data.result && data.result.message
+            ? data.result.message
+            : "Attendance submission failed. Please try again.",
+          "error"
+        );
+      }
+    });
   </script>
-
-<script>
-  function handleConnectionResponse(response) {
-    const result = document.createElement("p");
-    result.textContent = response.message;
-    result.style.fontWeight = "bold";
-    result.style.color = response.success ? "green" : "red";
-    document.body.appendChild(result);
-  }
-
-  const testScript = document.createElement("script");
-
-  testScript.src =
-    "https://script.google.com/macros/s/AKfycbz2OOBQK6KUdQVeNNd8vPPtwuBRXaWlNRO-beMUqLFxRdnQ55ZVI2Hdzx0RUO-edMgP/exec?api=ping&callback=handleConnectionResponse";
-
-  document.body.appendChild(testScript);
-</script>
-
 </body>
 </html>
