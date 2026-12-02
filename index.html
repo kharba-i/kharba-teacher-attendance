@@ -5,6 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>KHARBA Teacher Attendance</title>
+
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -12,6 +13,7 @@
       margin: 0;
       padding: 18px;
     }
+
     .container {
       max-width: 480px;
       margin: 20px auto;
@@ -20,8 +22,15 @@
       border-radius: 12px;
       box-shadow: 0 3px 12px #0002;
     }
+
     h2 { text-align: center; color: #164e63; }
-    label { display: block; margin-top: 16px; font-weight: bold; }
+
+    label {
+      display: block;
+      margin-top: 16px;
+      font-weight: bold;
+    }
+
     input, button {
       box-sizing: border-box;
       width: 100%;
@@ -30,7 +39,9 @@
       font-size: 16px;
       border-radius: 7px;
     }
+
     input { border: 1px solid #cbd5e1; }
+
     button {
       border: 0;
       background: #0f766e;
@@ -38,12 +49,35 @@
       font-weight: bold;
       cursor: pointer;
     }
+
     button:disabled { background: #94a3b8; }
+
+    .teacher-result {
+      border: 1px solid #cbd5e1;
+      padding: 12px;
+      margin-top: 12px;
+      border-radius: 8px;
+      background: #f8fafc;
+    }
+
+    .teacher-result p { margin: 5px 0; }
+
+    .teacher-result button { margin-top: 8px; }
+
+    #selectedTeacher {
+      background: #dcfce7;
+      color: #166534;
+      padding: 12px;
+      margin-top: 12px;
+      border-radius: 7px;
+    }
+
     video, canvas, img {
       width: 100%;
       margin-top: 12px;
       border-radius: 8px;
     }
+
     #message {
       margin-top: 18px;
       padding: 12px;
@@ -52,19 +86,49 @@
       font-weight: bold;
       overflow-wrap: anywhere;
     }
+
     .hidden { display: none; }
   </style>
 </head>
+
 <body>
   <div class="container">
+
     <h2>KHARBA Teacher Attendance</h2>
-    <p style="text-align:center">42th Circle &amp; zonal sports by KHARBA -I Circle</p>
+
+    <p style="text-align:center">
+      42th Circle &amp; zonal sports by KHARBA -I Circle
+    </p>
 
     <h3 id="dayTitle">Checking event QR...</h3>
 
-    <label for="serialNo">Teacher Serial Number</label>
-    <input id="serialNo" type="text" inputmode="numeric"
-           placeholder="Enter your serial number">
+    <label for="teacherSearch">
+      Search by Teacher Name or Serial Number
+    </label>
+
+    <input
+      id="teacherSearch"
+      type="text"
+      placeholder="Enter your name or serial number"
+      autocomplete="off"
+    >
+
+    <button id="searchBtn" type="button" onclick="searchTeacher()">
+      Search Teacher
+    </button>
+
+    <div id="searchResults"></div>
+
+    <div id="selectedTeacher" class="hidden"></div>
+
+    <button
+      id="changeTeacherBtn"
+      type="button"
+      class="hidden"
+      onclick="changeTeacher()"
+    >
+      Change Teacher
+    </button>
 
     <button id="locationBtn" type="button" onclick="getLocation()">
       Verify My Location
@@ -73,28 +137,40 @@
     <p id="locationStatus">Location not checked.</p>
 
     <label>Take Your Selfie</label>
+
     <video id="video" autoplay playsinline></video>
+
     <button id="cameraBtn" type="button" onclick="startCamera()">
       Start Front Camera
     </button>
-    <button id="captureBtn" type="button" onclick="captureSelfie()" disabled>
+
+    <button id="captureBtn" type="button"
+            onclick="captureSelfie()" disabled>
       Capture Selfie
     </button>
+
     <canvas id="canvas" class="hidden"></canvas>
+
     <img id="preview" class="hidden" alt="Selfie preview">
 
     <button id="submitBtn" type="button" onclick="submitAttendance()">
       Submit Attendance
     </button>
 
-    <div id="message">Please scan your event day's QR code.</div>
+    <div id="message">
+      Please scan your event day's QR code.
+    </div>
+
   </div>
 
   <iframe name="responseFrame" class="hidden"></iframe>
+
   <form id="submitForm" method="POST"
         target="responseFrame"
         action="https://script.google.com/macros/s/AKfycbz2OOBQK6KUdQVeNNd8vPPtwuBRXaWlNRO-beMUqLFxRdnQ55ZVI2Hdzx0RUO-edMgP/exec">
+
     <input type="hidden" name="payload" id="payload">
+
   </form>
 
   <script>
@@ -102,6 +178,7 @@
       "https://script.google.com/macros/s/AKfycbz2OOBQK6KUdQVeNNd8vPPtwuBRXaWlNRO-beMUqLFxRdnQ55ZVI2Hdzx0RUO-edMgP/exec";
 
     const params = new URLSearchParams(window.location.search);
+
     const day = Number(params.get("day"));
     const secret = params.get("secret") || "";
 
@@ -111,149 +188,452 @@
     let selfieData = null;
     let cameraStream = null;
     let submitting = false;
+    let selectedTeacher = null;
+    let searchRequestNumber = 0;
 
     const message = document.getElementById("message");
     const submitBtn = document.getElementById("submitBtn");
 
     function showMessage(text, color) {
       message.textContent = text;
-      message.style.background = color === "success" ? "#dcfce7" : "#fee2e2";
-      message.style.color = color === "success" ? "#166534" : "#991b1b";
+
+      message.style.background =
+        color === "success" ? "#dcfce7" : "#fee2e2";
+
+      message.style.color =
+        color === "success" ? "#166534" : "#991b1b";
     }
 
     if (![1, 2, 3].includes(day) || !secret) {
-      document.getElementById("dayTitle").textContent = "Invalid QR code";
+      document.getElementById("dayTitle").textContent =
+        "Invalid QR code";
+
       submitBtn.disabled = true;
-      showMessage("Please scan a valid event-day QR code.", "error");
+
+      showMessage(
+        "Please scan a valid event-day QR code.",
+        "error"
+      );
+
     } else {
-      document.getElementById("dayTitle").textContent = "Event Day " + day;
-      showMessage("QR details received. Complete the steps below.", "success");
+      document.getElementById("dayTitle").textContent =
+        "Event Day " + day;
+
+      showMessage(
+        "QR details received. Complete the steps below.",
+        "success"
+      );
+    }
+
+    // Clear previous selection when the search text changes
+    document.getElementById("teacherSearch").addEventListener(
+      "input",
+      function () {
+        selectedTeacher = null;
+
+        document.getElementById("selectedTeacher").classList.add("hidden");
+
+        document.getElementById("changeTeacherBtn").classList.add("hidden");
+
+        document.getElementById("searchResults").innerHTML = "";
+      }
+    );
+
+    // Search teacher by name or serial number
+    function searchTeacher() {
+
+      const query =
+        document.getElementById("teacherSearch").value.trim();
+
+      const resultsDiv =
+        document.getElementById("searchResults");
+
+      const searchBtn =
+        document.getElementById("searchBtn");
+
+      if (!query) {
+        showMessage("Please enter your name or serial number.", "error");
+        return;
+      }
+
+      resultsDiv.innerHTML = "";
+      selectedTeacher = null;
+
+      document.getElementById("selectedTeacher").classList.add("hidden");
+      document.getElementById("changeTeacherBtn").classList.add("hidden");
+
+      searchBtn.disabled = true;
+      resultsDiv.textContent = "Searching for your details...";
+
+      const requestNumber = ++searchRequestNumber;
+
+      const callbackName =
+        "kharbaSearchCallback" + requestNumber;
+
+      const script = document.createElement("script");
+
+      const cleanup = function () {
+        clearTimeout(timeout);
+
+        if (script.parentNode) {
+          script.parentNode.removeChild(script);
+        }
+
+        delete window[callbackName];
+      };
+
+      window[callbackName] = function (results) {
+
+        cleanup();
+
+        if (requestNumber !== searchRequestNumber) return;
+
+        searchBtn.disabled = false;
+        resultsDiv.innerHTML = "";
+
+        if (!Array.isArray(results) || results.length === 0) {
+          resultsDiv.textContent =
+            "No matching teacher found. Please check your details.";
+
+          return;
+        }
+
+        results.forEach(function (teacher) {
+
+          const card = document.createElement("div");
+          card.className = "teacher-result";
+
+          const name = document.createElement("p");
+          name.textContent = "Teacher: " + teacher.name;
+
+          const serial = document.createElement("p");
+          serial.textContent = "Serial No: " + teacher.serialNo;
+
+          const school = document.createElement("p");
+          school.textContent = "School: " + teacher.school;
+
+          const circle = document.createElement("p");
+          circle.textContent = "Circle: " + teacher.circle;
+
+          const selectBtn = document.createElement("button");
+          selectBtn.type = "button";
+          selectBtn.textContent = "Select This Teacher";
+
+          selectBtn.onclick = function () {
+            selectTeacher(teacher);
+          };
+
+          card.appendChild(name);
+          card.appendChild(serial);
+          card.appendChild(school);
+          card.appendChild(circle);
+          card.appendChild(selectBtn);
+
+          resultsDiv.appendChild(card);
+        });
+      };
+
+      script.onerror = function () {
+        cleanup();
+
+        if (requestNumber !== searchRequestNumber) return;
+
+        searchBtn.disabled = false;
+
+        resultsDiv.textContent =
+          "Search failed. Please check your internet connection and try again.";
+      };
+
+      const searchUrl = new URL(SCRIPT_URL);
+
+      searchUrl.searchParams.set("api", "searchTeacher");
+      searchUrl.searchParams.set("query", query);
+      searchUrl.searchParams.set("callback", callbackName);
+
+      script.src = searchUrl.toString();
+
+      const timeout = setTimeout(function () {
+        cleanup();
+
+        if (requestNumber !== searchRequestNumber) return;
+
+        searchBtn.disabled = false;
+
+        resultsDiv.textContent =
+          "Search is taking too long. Please try again.";
+      }, 20000);
+
+      document.body.appendChild(script);
+    }
+
+    // Select the correct teacher
+    function selectTeacher(teacher) {
+
+      selectedTeacher = teacher;
+
+      const selectedDiv =
+        document.getElementById("selectedTeacher");
+
+      selectedDiv.textContent =
+        "Selected: " + teacher.name +
+        " | Serial No: " + teacher.serialNo;
+
+      selectedDiv.classList.remove("hidden");
+
+      document.getElementById("changeTeacherBtn")
+        .classList.remove("hidden");
+
+      document.getElementById("searchResults").innerHTML = "";
+
+      showMessage(
+        "Teacher selected. Please complete the attendance steps.",
+        "success"
+      );
+    }
+
+    // Allow teacher to change selection
+    function changeTeacher() {
+
+      selectedTeacher = null;
+
+      document.getElementById("selectedTeacher")
+        .classList.add("hidden");
+
+      document.getElementById("changeTeacherBtn")
+        .classList.add("hidden");
+
+      document.getElementById("teacherSearch").value = "";
+
+      document.getElementById("searchResults").innerHTML = "";
+
+      showMessage(
+        "Please search and select your details again.",
+        "error"
+      );
     }
 
     function getLocation() {
-      const status = document.getElementById("locationStatus");
+
+      const status =
+        document.getElementById("locationStatus");
+
       status.textContent = "Checking your location...";
 
       if (!navigator.geolocation) {
-        status.textContent = "Location is not supported by this browser.";
+        status.textContent =
+          "Location is not supported by this browser.";
+
         return;
       }
 
       navigator.geolocation.getCurrentPosition(
+
         position => {
+
           latitude = position.coords.latitude;
           longitude = position.coords.longitude;
           accuracy = position.coords.accuracy;
+
           status.textContent =
-            "Location captured. Accuracy: " + Math.round(accuracy) + " metres.";
+            "Location captured. Accuracy: " +
+            Math.round(accuracy) + " metres.";
+
         },
+
         error => {
-          status.textContent = "Could not get location: " + error.message;
+
+          status.textContent =
+            "Could not get location: " + error.message;
+
         },
-        { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+
+        {
+          enableHighAccuracy: true,
+          timeout: 20000,
+          maximumAge: 0
+        }
       );
     }
 
     async function startCamera() {
+
       try {
-        cameraStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user" },
-          audio: false
-        });
-        document.getElementById("video").srcObject = cameraStream;
-        document.getElementById("captureBtn").disabled = false;
-        showMessage("Camera started. Capture your selfie.", "success");
+
+        cameraStream =
+          await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "user" },
+            audio: false
+          });
+
+        document.getElementById("video").srcObject =
+          cameraStream;
+
+        document.getElementById("captureBtn").disabled =
+          false;
+
+        showMessage(
+          "Camera started. Capture your selfie.",
+          "success"
+        );
+
       } catch (error) {
-        showMessage("Camera could not start: " + error.message, "error");
+
+        showMessage(
+          "Camera could not start: " + error.message,
+          "error"
+        );
+
       }
     }
 
     function captureSelfie() {
+
       const video = document.getElementById("video");
       const canvas = document.getElementById("canvas");
 
       if (!video.videoWidth) {
-        showMessage("Please start the camera first.", "error");
+
+        showMessage(
+          "Please start the camera first.",
+          "error"
+        );
+
         return;
       }
 
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
-      canvas.getContext("2d").drawImage(video, 0, 0);
 
-      selfieData = canvas.toDataURL("image/jpeg", 0.80);
+      canvas.getContext("2d").drawImage(
+        video, 0, 0
+      );
 
-      const preview = document.getElementById("preview");
+      selfieData =
+        canvas.toDataURL("image/jpeg", 0.80);
+
+      const preview =
+        document.getElementById("preview");
+
       preview.src = selfieData;
       preview.classList.remove("hidden");
 
-      showMessage("Selfie captured successfully.", "success");
+      showMessage(
+        "Selfie captured successfully.",
+        "success"
+      );
     }
 
     function submitAttendance() {
+
       if (submitting) return;
 
-      const serialNo = document.getElementById("serialNo").value.trim();
-
       if (![1, 2, 3].includes(day) || !secret) {
-        showMessage("Invalid QR code. Please scan again.", "error");
+
+        showMessage(
+          "Invalid QR code. Please scan again.",
+          "error"
+        );
+
         return;
       }
-      if (!serialNo) {
-        showMessage("Please enter your teacher serial number.", "error");
+
+      if (!selectedTeacher) {
+
+        showMessage(
+          "Please search and select your teacher details first.",
+          "error"
+        );
+
         return;
       }
-      if (latitude === null || longitude === null || accuracy === null) {
-        showMessage("Please verify your location first.", "error");
+
+      if (
+        latitude === null ||
+        longitude === null ||
+        accuracy === null
+      ) {
+
+        showMessage(
+          "Please verify your location first.",
+          "error"
+        );
+
         return;
       }
+
       if (!selfieData) {
-        showMessage("Please capture your selfie first.", "error");
+
+        showMessage(
+          "Please capture your selfie first.",
+          "error"
+        );
+
         return;
       }
 
       const payload = {
-        day,
-        secret,
-        serialNo,
-        latitude,
-        longitude,
-        accuracy,
-        selfieData
+
+        day: day,
+        secret: secret,
+
+        serialNo: selectedTeacher.serialNo,
+
+        latitude: latitude,
+        longitude: longitude,
+        accuracy: accuracy,
+
+        selfieData: selfieData
       };
 
-      document.getElementById("payload").value = JSON.stringify(payload);
+      document.getElementById("payload").value =
+        JSON.stringify(payload);
 
       submitting = true;
       submitBtn.disabled = true;
-      showMessage("Submitting attendance. Please wait...", "success");
+
+      showMessage(
+        "Submitting attendance. Please wait...",
+        "success"
+      );
 
       document.getElementById("submitForm").submit();
     }
 
     window.addEventListener("message", event => {
+
       const data = event.data;
 
-      if (!data || data.type !== "KHARBA_ATTENDANCE_RESULT") return;
+      if (
+        !data ||
+        data.type !== "KHARBA_ATTENDANCE_RESULT"
+      ) return;
 
       submitting = false;
       submitBtn.disabled = false;
 
       if (data.result && data.result.success) {
+
         showMessage(
-          data.result.message + " Your token number is " + data.result.token + ".",
+          data.result.message +
+          " Your token number is " +
+          data.result.token + ".",
           "success"
         );
+
         submitBtn.disabled = true;
+
       } else {
+
         showMessage(
           data.result && data.result.message
             ? data.result.message
             : "Attendance submission failed. Please try again.",
           "error"
         );
+
       }
     });
+
   </script>
 </body>
 </html>
