@@ -582,13 +582,19 @@
 
         return;
       }
+const mobile = document.getElementById("mobileInput").value.trim();
 
+if (!/^[6-9]\d{9}$/.test(mobile)) {
+  showMessage("Please enter a valid 10-digit mobile number.", "error");
+  return;
+}
       const payload = {
 
         day: day,
         secret: secret,
 
         serialNo: selectedTeacher.serialNo,
+        mobile: mobile,
 
         latitude: latitude,
         longitude: longitude,
