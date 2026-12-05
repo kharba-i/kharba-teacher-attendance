@@ -379,29 +379,88 @@
     }
 
     // Select the correct teacher
-    function selectTeacher(teacher) {
+   function selectTeacher(teacher) {
 
-      selectedTeacher = teacher;
+  selectedTeacher = teacher;
 
-      const selectedDiv =
-        document.getElementById("selectedTeacher");
+  const selectedDiv =
+    document.getElementById("selectedTeacher");
 
-      selectedDiv.textContent =
-        "Selected: " + teacher.name +
-        " | Serial No: " + teacher.serialNo;
+  selectedDiv.textContent =
+    "Selected: " + teacher.name +
+    " | Serial No: " + teacher.serialNo;
 
-      selectedDiv.classList.remove("hidden");
+  selectedDiv.classList.remove("hidden");
 
-      document.getElementById("changeTeacherBtn")
-        .classList.remove("hidden");
+  document.getElementById("changeTeacherBtn")
+    .classList.remove("hidden");
 
-      document.getElementById("searchResults").innerHTML = "";
+  document.getElementById("searchResults").innerHTML = "";
 
+  const mobileInput = document.getElementById("mobileInput");
+  mobileInput.value = "";
+  mobileInput.placeholder = "Checking saved mobile number...";
+
+  const callbackName = "kharbaMobileCallback" + Date.now();
+  const script = document.createElement("script");
+
+  let timeout;
+
+  function cleanup() {
+    clearTimeout(timeout);
+    if (script.parentNode) {
+      script.parentNode.removeChild(script);
+    }
+    delete window[callbackName];
+  }
+
+  window[callbackName] = function(result) {
+    cleanup();
+
+    if (selectedTeacher !== teacher) return;
+
+    if (result && result.mobile) {
+      mobileInput.value = result.mobile;
       showMessage(
-        "Teacher selected. Please complete the attendance steps.",
+        "Saved mobile number found. Please verify it.",
+        "success"
+      );
+    } else {
+      showMessage(
+        "Please enter your 10-digit mobile number.",
         "success"
       );
     }
+
+    mobileInput.placeholder = "Enter your 10-digit mobile number";
+  };
+
+  script.onerror = function() {
+    cleanup();
+    mobileInput.placeholder = "Enter your 10-digit mobile number";
+    showMessage(
+      "Could not retrieve saved number. Please enter it again.",
+      "error"
+    );
+  };
+
+  const mobileUrl = new URL(SCRIPT_URL);
+  mobileUrl.searchParams.set("api", "getSavedMobile");
+  mobileUrl.searchParams.set("serialNo", teacher.serialNo);
+  mobileUrl.searchParams.set("callback", callbackName);
+
+  timeout = setTimeout(function() {
+    cleanup();
+    mobileInput.placeholder = "Enter your 10-digit mobile number";
+    showMessage(
+      "Mobile lookup timed out. Please enter your number.",
+      "error"
+    );
+  }, 20000);
+
+  script.src = mobileUrl.toString();
+  document.body.appendChild(script);
+}
 
     // Allow teacher to change selection
     function changeTeacher() {
