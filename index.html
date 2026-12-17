@@ -714,12 +714,20 @@ if (!/^[6-9]\d{9}$/.test(mobile)) {
 
       if (data.result && data.result.success) {
 
-        showMessage(
-          data.result.message +
-          " Your token number is " +
-          data.result.token + ".",
-          "success"
-        );
+       message.style.background = "transparent";
+message.style.color = "#92400e";
+
+message.innerHTML = `
+  <div class="lunch-coupon">
+    <h1>🍽️ LUNCH COUPON 🍽️</h1>
+    <h2>YOUR LUNCH IS READY!</h2>
+    <p>42th Circle & zonal sports by KHARBA -I Circle</p>
+    <h3>COUPON NO.</h3>
+    <h1>${data.result.token}</h1>
+    <h2>Enjoy Your Meal!</h2>
+    <p>Thank you for participating.</p>
+  </div>
+`;
 
         submitBtn.disabled = true;
 
